@@ -1,0 +1,58 @@
+% Example document for the rangelog package.
+% Compile with: pdflatex rangelog-example.tex   (or xelatex, lualatex, tectonic)
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{rangelog}
+\usepackage[colorlinks=true,urlcolor=blue!60!black]{hyperref}
+\usepackage{xcolor}
+
+\title{Range log}
+\author{Your name}
+\date{Winter 2026}
+
+\begin{document}
+\maketitle
+
+\rangesession[Indoor, 25 yd, slow fire]{2026-11-30}{Pine Ridge Range, bay 3}{Glock 19 (Gen 5)}
+\begin{shots}
+  \shot{9mm}{50}{2.5 in}{115 gr FMJ, warm-up}
+  \shot{9mm}{100}{1.8 in}{124 gr, slow fire from a rest}
+  \shot{9mm}{50}{3.1 in}{Draw and fire, 7 yd}
+\end{shots}
+
+\rangesession[Overcast, 38 F, light wind]{2026-12-06}{County line, 100 yd berm}{AR-15, 16 in}
+\begin{shots}
+  \shot{556}{30}{1.4 MOA}{55 gr, zero check}
+  \shot{556}{60}{1.1 MOA}{77 gr OTM, prone}
+  \shot{22lr}{200}{--}{Plinking with the kids}
+\end{shots}
+
+\noindent Rounds fired this season: \roundsfired.
+
+\section*{Ammo purchases}
+\begin{ammolog}[\small]
+  \ammopurchase{2026-11-02}{9mm}{Local shop}{500}{129.99}
+  \ammopurchase{2026-11-15}{556}{Online}{1000}{419.00}
+  \ammopurchase{2026-11-20}{22lr}{Online}{1325}{89.95}
+\end{ammolog}
+
+\noindent A 50-round box of \caliber{9mm} at \rangelogmoney{18.99} works out to
+\costperround{18.99}{50}, while a 1,000-round case of \caliberlink{556}
+at \rangelogmoney{419} is \costperround{419}{1000}.
+
+\section*{Calibers}
+Short aliases resolve to full names:
+\begin{itemize}
+  \item \texttt{9x19} prints \caliber{9x19}
+  \item \texttt{.40 S\&W} prints \caliber{.40 S\&W}
+  \item \texttt{30-06} prints \caliber{30-06}
+  \item \texttt{6.5 Creedmoor} prints \caliber{6.5 Creedmoor}
+  \item \texttt{7.62x39} prints \caliber{7.62x39}
+  \item \texttt{12 ga} prints \caliber{12 ga}
+  \item \texttt{300 BLK} prints \caliber{300 BLK}
+\end{itemize}
+\calibertype{556} is the type of \caliber{556}, and \caliberlink{556} links to
+its price page.
+
+\rangelogfooter
+\end{document}

@@ -1,0 +1,990 @@
+% \iffalse meta-comment
+%
+% File: rangelog.dtx
+% Copyright (C) 2026 GunsNPrices <app@gunsnprices.com>
+%
+% This work may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.3c
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%   https://www.latex-project.org/lppl.txt
+% and version 1.3c or later is part of all distributions of LaTeX
+% version 2008-05-04 or later.
+%
+% This work has the LPPL maintenance status `maintained'.
+%
+% The Current Maintainer of this work is GunsNPrices.
+%
+% This work consists of the files rangelog.dtx and rangelog.ins
+% and the derived file rangelog.sty.
+%
+% \fi
+%
+% \iffalse
+%<*driver>
+\documentclass{ltxdoc}
+\usepackage[T1]{fontenc}
+\usepackage{xcolor}
+\usepackage{longtable}
+\usepackage{rangelog}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,
+  urlcolor=blue!60!black]{hyperref}
+\providecommand\pkg[1]{\textsf{#1}}
+\providecommand\env[1]{\texttt{#1}}
+\makeatletter
+\g@addto@macro\MakePrivateLetters{\catcode`\_=11 \catcode`\:=11 }
+\makeatother
+\DisableCrossrefs
+\CodelineNumbered
+\begin{document}
+  \DocInput{rangelog.dtx}
+\end{document}
+%</driver>
+% \fi
+%
+% \GetFileInfo{rangelog.sty}
+%
+% \title{The \textsf{rangelog} package\thanks{This document corresponds to
+%   \textsf{rangelog}~\fileversion, dated \filedate.}}
+% \author{GunsNPrices\\\texttt{app@gunsnprices.com}}
+% \date{\filedate}
+%
+% \maketitle
+%
+% \begin{abstract}
+%   \textsf{rangelog} typesets shooting range logs and ammunition purchase
+%   logs: a session header, a shots table with a round count, an ammo
+%   purchase table that sums rounds and cost, a cost-per-round calculator,
+%   and a caliber helper that turns a short alias such as \texttt{556} into
+%   its full name, \caliber{556}. All arithmetic is done with \pkg{expl3}
+%   floating point, so the numbers are computed while the document is
+%   typeset and nothing has to be worked out by hand.
+% \end{abstract}
+%
+% \tableofcontents
+%
+% \section{Introduction}
+%
+% People who shoot keep notes: what was fired, how many rounds, how the
+% groups looked, and what the ammunition cost. \textsf{rangelog} gives those
+% notes a consistent \LaTeX{} form. It is deliberately small. The package
+% depends only on \pkg{expl3} (part of every current \LaTeX{} distribution),
+% \pkg{booktabs} and \pkg{array}.
+%
+% Current ammunition prices for the calibers listed in
+% section~\ref{sec:calibers} can be compared at
+% \url{https://gunsnprices.com}; for example
+% \url{https://gunsnprices.com/ammo/handgun-ammo/9-19mm-parabellum} lists
+% 9mm. Public data sets and client libraries are listed at
+% \url{https://gunsnprices.com/developers}.
+%
+% \section{Quick start}
+%
+% \begin{verbatim}
+% \documentclass{article}
+% \usepackage{rangelog}
+% \begin{document}
+%
+% \rangesession[Indoor, 25 yd]{2026-11-30}{Pine Ridge Range}{Glock 19}
+% \begin{shots}
+%   \shot{9mm}{50}{2.5 in}{115 gr FMJ, warm-up}
+%   \shot{9mm}{100}{1.8 in}{124 gr, slow fire}
+% \end{shots}
+%
+% \section*{Ammo purchases}
+% \begin{ammolog}[\small]
+%   \ammopurchase{2026-11-02}{9mm}{Local shop}{500}{129.99}
+%   \ammopurchase{2026-11-15}{556}{Online}{1000}{419.00}
+% \end{ammolog}
+%
+% A 50-round box of 9mm at \$18.99 costs \costperround{18.99}{50}.
+% \rangelogfooter
+% \end{document}
+% \end{verbatim}
+%
+% \noindent This produces:
+%
+% \begingroup
+% \rangesession[Indoor, 25 yd]{2026-11-30}{Pine Ridge Range}{Glock 19}
+% \begin{shots}
+%   \shot{9mm}{50}{2.5 in}{115 gr FMJ, warm-up}
+%   \shot{9mm}{100}{1.8 in}{124 gr, slow fire}
+% \end{shots}
+%
+% \noindent\textbf{Ammo purchases}
+% \begin{ammolog}[\small]
+%   \ammopurchase{2026-11-02}{9mm}{Local shop}{500}{129.99}
+%   \ammopurchase{2026-11-15}{556}{Online}{1000}{419.00}
+% \end{ammolog}
+%
+% \noindent A 50-round box of 9mm at \$18.99 costs \costperround{18.99}{50}.
+% \rangelogfooter
+% \endgroup
+%
+% \section{User interface}
+%
+% \subsection{Range sessions}
+%
+% \DescribeMacro{\rangesession}
+% \cs{rangesession}\oarg{notes}\marg{date}\marg{range}\marg{firearm}
+% prints a session header: the date in bold, then a small two-column block
+% with the range, the firearm and, if given, the notes. Each call steps the
+% \texttt{rangesession} counter, so \cs{therangesession} is the number of
+% the current session.
+%
+% \subsection{Shots table}
+%
+% \DescribeEnv{shots}
+% \DescribeMacro{\shot}
+% Inside \env{shots}, each \cs{shot}\marg{caliber}\marg{rounds}\marg{group
+% size}\marg{notes} adds one row. The caliber argument is passed through
+% \cs{caliber}, so aliases are expanded. Rounds must be an integer; the
+% group size and notes are free text (\texttt{2.5 in}, \texttt{1.2 MOA},
+% \ldots). The environment prints a |Total| row with the sum of the rounds.
+% Rows are collected first and typeset at \cs{end}|{shots}|, so nothing
+% else should be written inside the environment. The optional argument
+% holds commands run before the table, typically a size switch:
+% |\begin{shots}[\small]|.
+%
+% \DescribeMacro{\roundsfired}
+% \cs{roundsfired} prints the number of rounds logged with \cs{shot} so far
+% in the document (all sessions together).
+%
+% \subsection{Ammo purchase log}
+%
+% \DescribeEnv{ammolog}
+% \DescribeMacro{\ammopurchase}
+% Inside \env{ammolog}, each call of \cs{ammopurchase} adds one row. Its
+% arguments are \marg{date}, \marg{caliber}, \marg{store}, \marg{rounds}
+% and \marg{price}; the price is printed as money and the cost per round
+% is computed from price and rounds. The total row sums the rounds and the
+% cost and shows the average cost per round. As with \env{shots}, an
+% optional argument such as |[\small]| is run before the table; with six
+% columns this is often needed in a narrow text block. Prices are plain decimal
+% numbers (\texttt{129.99}), without currency symbols or thousands
+% separators.
+%
+% \DescribeMacro{\roundsbought}
+% \cs{roundsbought} prints the number of rounds logged with
+% \cs{ammopurchase} so far in the document.
+%
+% \subsection{Cost per round and money}
+%
+% \DescribeMacro{\costperround}
+% \cs{costperround}\marg{price}\marg{rounds} divides the price by the
+% rounds, rounds the result to cents and prints it with the currency
+% symbol and the per-round suffix.
+% \cs{costperround}|{18.99}{50}| gives \costperround{18.99}{50}.
+% If \meta{rounds} is zero a dash is printed. Both arguments may be
+% \pkg{l3fp} expressions, so \cs{costperround}|{2*18.99}{2*50}| works.
+%
+% \DescribeMacro{\costperroundvalue}
+% \cs{costperroundvalue}\marg{price}\marg{rounds} prints only the number,
+% with two decimals and no currency symbol:
+% \cs{costperroundvalue}|{18.99}{50}| gives \costperroundvalue{18.99}{50}.
+%
+% \DescribeMacro{\rangelogmoney}
+% \cs{rangelogmoney}\marg{amount} prints an amount with the currency symbol
+% and two decimals: \cs{rangelogmoney}|{3.5}| gives \rangelogmoney{3.5}.
+%
+% These three commands are fully expandable, so they can be used inside
+% \cs{edef}, in moving arguments and in table cells.
+%
+% \subsection{Calibers}\label{sec:calibers}
+%
+% \DescribeMacro{\caliber}
+% \cs{caliber}\marg{alias} prints the normalized name of a caliber. The
+% alias is matched after lower-casing and dropping everything except
+% letters and digits, so \texttt{9mm}, \texttt{9x19}, \texttt{9mm Luger}
+% and \texttt{9MM LUGER} all print \caliber{9mm}, and \texttt{30-06},
+% \texttt{.30-06} and \texttt{3006} all print \caliber{30-06}. An unknown
+% alias is printed as given and a warning is written to the log.
+%
+% \DescribeMacro{\calibertype}
+% \DescribeMacro{\caliberurl}
+% \DescribeMacro{\caliberlink}
+% \cs{calibertype}\marg{alias} prints the class of the caliber
+% (\texttt{handgun}, \texttt{rifle}, \texttt{rimfire} or
+% \texttt{shotgun}), \cs{caliberurl}\marg{alias} prints the address of the
+% price-comparison page for that caliber on gunsnprices.com, and
+% \cs{caliberlink}\marg{alias} prints the name as a link to that page when
+% \pkg{hyperref} is loaded (and the plain name otherwise). For an unknown
+% alias, \cs{calibertype} and \cs{caliberurl} print nothing.
+%
+% \DescribeMacro{\IfCaliberKnownTF}
+% \cs{IfCaliberKnownTF}\marg{alias}\marg{true}\marg{false} runs one of the
+% two branches depending on whether the alias is in the table.
+%
+% \DescribeMacro{\rangelogaddcaliber}
+% \cs{rangelogaddcaliber}\marg{key}\marg{name}\marg{type}\marg{url} adds
+% or replaces a caliber. \cs{rangelogaddcaliberalias}\marg{alias}\marg{key}
+% adds an alias for an existing key. Keys and aliases are normalized in
+% the same way as lookups, so \texttt{6.5 PRC} and \texttt{65prc} are the
+% same key.
+%
+% The following calibers ship with the package (the key column is one of
+% the accepted aliases; the others are listed in the package code):
+%
+% \begin{center}
+% \small
+% \begin{longtable}{@{}lll@{}}
+% \toprule
+% Key & Prints as & Type \\
+% \midrule
+% \endhead
+% \RangelogCaliberRows
+% \bottomrule
+% \end{longtable}
+% \end{center}
+%
+% \subsection{Footer and setup}
+%
+% \DescribeMacro{\rangelogfooter}
+% \cs{rangelogfooter} prints a thin rule followed by a small
+% ``Ammo prices: gunsnprices.com'' line (linked when \pkg{hyperref} is
+% loaded). It is optional; nothing is printed unless the command is used
+% or the \texttt{footer} key is set.
+%
+% \DescribeMacro{\rangelogsetup}
+% \cs{rangelogsetup}\marg{key=value list} sets options:
+% \begin{itemize}
+%   \item \texttt{currency}: the currency symbol; default \cs{\$}.
+%   \item \texttt{per-round}: suffix after a cost per round; default
+%     \texttt{/rd}.
+%   \item \texttt{notes-width}: width of the notes column in the shots
+%     table; default |0.4\linewidth|.
+%   \item \texttt{caliber-links}: boolean, default \texttt{false}. When
+%     true, \cs{caliber} (and therefore the tables) prints the name as a
+%     link to the price page, like \cs{caliberlink}.
+%   \item \texttt{footer}: boolean, default \texttt{false}. When true,
+%     \cs{rangelogfooter} is issued at the end of the document.
+% \end{itemize}
+%
+% \section{Implementation}
+%
+%    \begin{macrocode}
+%<*package>
+\NeedsTeXFormat{LaTeX2e}[2020-10-01]
+\ProvidesExplPackage{rangelog}{2026-11-30}{0.1.0}
+  {Shooting range log and ammo purchase log}
+\RequirePackage{booktabs}
+\RequirePackage{array}
+%    \end{macrocode}
+%
+% \subsection{Variables}
+%
+%    \begin{macrocode}
+\tl_new:N   \l__rangelog_currency_tl
+\tl_set:Nn  \l__rangelog_currency_tl { \$ }
+\tl_new:N   \l__rangelog_perround_tl
+\tl_set:Nn  \l__rangelog_perround_tl { /rd }
+\tl_new:N   \l__rangelog_notes_width_tl
+\tl_set:Nn  \l__rangelog_notes_width_tl { 0.4\linewidth }
+\bool_new:N \l__rangelog_links_bool
+\bool_new:N \l__rangelog_footer_bool
+\int_new:N  \g__rangelog_table_rounds_int
+\fp_new:N   \g__rangelog_table_cost_fp
+\int_new:N  \g__rangelog_fired_int
+\int_new:N  \g__rangelog_bought_int
+\tl_new:N   \g__rangelog_rows_tl
+\tl_new:N   \l__rangelog_tmp_tl
+\tl_new:N   \l__rangelog_name_tl
+\tl_new:N   \l__rangelog_url_tl
+\str_new:N  \l__rangelog_key_str
+\prop_new:N \g__rangelog_name_prop
+\prop_new:N \g__rangelog_type_prop
+\prop_new:N \g__rangelog_url_prop
+\prop_new:N \g__rangelog_alias_prop
+\seq_new:N  \g__rangelog_keys_seq
+\newcounter{rangesession}
+%    \end{macrocode}
+%
+% \subsection{Messages}
+%
+%    \begin{macrocode}
+\msg_new:nnn { rangelog } { unknown-caliber }
+  { Unknown~caliber~alias~'#1';~printed~as~given. }
+\msg_new:nnn { rangelog } { unknown-key }
+  { Cannot~add~alias~'#1':~caliber~key~'#2'~is~not~defined. }
+%    \end{macrocode}
+%
+% \subsection{Setup keys}
+%
+%    \begin{macrocode}
+\keys_define:nn { rangelog }
+  {
+    currency      .tl_set:N   = \l__rangelog_currency_tl,
+    per-round     .tl_set:N   = \l__rangelog_perround_tl,
+    notes-width   .tl_set:N   = \l__rangelog_notes_width_tl,
+    caliber-links .bool_set:N = \l__rangelog_links_bool,
+    caliber-links .default:n  = true,
+    footer        .bool_set:N = \l__rangelog_footer_bool,
+    footer        .default:n  = true,
+  }
+\NewDocumentCommand \rangelogsetup { m }
+  { \keys_set:nn { rangelog } {#1} }
+\AtEndDocument
+  { \bool_if:NT \l__rangelog_footer_bool { \par \rangelogfooter } }
+%    \end{macrocode}
+%
+% \subsection{Money formatting}
+%
+% \begin{macro}{\__rangelog_fixed:n}
+% \begin{macro}{\__rangelog_fixed_cents:n}
+% \begin{macro}{\__rangelog_two_digits:n}
+% \begin{macro}{\__rangelog_money:n}
+%   |\__rangelog_fixed:n| prints a floating point expression with exactly
+%   two decimals. The value is first rounded to integer cents, then split
+%   into whole units and a zero-padded remainder. Everything is expandable.
+%    \begin{macrocode}
+\cs_new:Npn \__rangelog_fixed:n #1
+  {
+    \exp_args:Ne \__rangelog_fixed_cents:n
+      { \fp_eval:n { round( (#1) * 100 ) } }
+  }
+\cs_new:Npn \__rangelog_fixed_cents:n #1
+  {
+    \int_compare:nNnT {#1} < { 0 } { - }
+    \int_eval:n { \int_div_truncate:nn { \int_abs:n {#1} } { 100 } }
+    .
+    \__rangelog_two_digits:n { \int_mod:nn { \int_abs:n {#1} } { 100 } }
+  }
+\cs_new:Npn \__rangelog_two_digits:n #1
+  {
+    \int_compare:nNnT {#1} < { 10 } { 0 }
+    \int_eval:n {#1}
+  }
+\cs_new:Npn \__rangelog_money:n #1
+  {
+    \fp_compare:nNnT {#1} < { 0 } { - }
+    \tl_use:N \l__rangelog_currency_tl
+    \__rangelog_fixed:n { abs(#1) }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\rangelogmoney}
+% \begin{macro}{\costperround}
+% \begin{macro}{\costperroundvalue}
+%    \begin{macrocode}
+\NewExpandableDocumentCommand \rangelogmoney { m }
+  { \__rangelog_money:n {#1} }
+\NewExpandableDocumentCommand \costperround { m m }
+  {
+    \fp_compare:nNnTF {#2} = { 0 }
+      { -- }
+      {
+        \__rangelog_money:n { (#1) / (#2) }
+        \tl_use:N \l__rangelog_perround_tl
+      }
+  }
+\NewExpandableDocumentCommand \costperroundvalue { m m }
+  {
+    \fp_compare:nNnTF {#2} = { 0 }
+      { -- }
+      { \__rangelog_fixed:n { (#1) / (#2) } }
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \subsection{Caliber table}
+%
+% \begin{macro}{\__rangelog_norm:Nn}
+%   Store in the string variable |#1| the normalized form of |#2|:
+%   lower case, letters and digits only.
+%    \begin{macrocode}
+\cs_new_protected:Npn \__rangelog_norm:Nn #1#2
+  {
+    \str_set:Nx #1 { \str_lowercase:f { \tl_to_str:n {#2} } }
+    \regex_replace_all:nnN { [^a-z0-9] } { } #1
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\__rangelog_caliber_def:nnnn}
+% \begin{macro}{\__rangelog_caliber_alias:nn}
+% \begin{macro}{\rangelogaddcaliber}
+% \begin{macro}{\rangelogaddcaliberalias}
+%    \begin{macrocode}
+\cs_new_protected:Npn \__rangelog_caliber_def:nnnn #1#2#3#4
+  {
+    \__rangelog_norm:Nn \l__rangelog_key_str {#1}
+    \prop_if_in:NVF \g__rangelog_name_prop \l__rangelog_key_str
+      { \seq_gput_right:NV \g__rangelog_keys_seq \l__rangelog_key_str }
+    \prop_gput:NVn \g__rangelog_name_prop \l__rangelog_key_str {#2}
+    \prop_gput:NVn \g__rangelog_type_prop \l__rangelog_key_str {#3}
+    \prop_gput:NVn \g__rangelog_url_prop  \l__rangelog_key_str {#4}
+  }
+\cs_new_protected:Npn \__rangelog_caliber_alias:nn #1#2
+  {
+    \__rangelog_norm:Nn \l__rangelog_key_str {#2}
+    \prop_if_in:NVTF \g__rangelog_name_prop \l__rangelog_key_str
+      {
+        \exp_args:NV \__rangelog_caliber_alias_aux:nn
+          \l__rangelog_key_str {#1}
+      }
+      { \msg_warning:nnnn { rangelog } { unknown-key } {#1} {#2} }
+  }
+\cs_new_protected:Npn \__rangelog_caliber_alias_aux:nn #1#2
+  {
+    \__rangelog_norm:Nn \l__rangelog_key_str {#2}
+    \prop_gput:NVn \g__rangelog_alias_prop \l__rangelog_key_str {#1}
+  }
+\NewDocumentCommand \rangelogaddcaliber { m m m m }
+  { \__rangelog_caliber_def:nnnn {#1} {#2} {#3} {#4} }
+\NewDocumentCommand \rangelogaddcaliberalias { m m }
+  { \__rangelog_caliber_alias:nn {#1} {#2} }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\rangelog@def}
+% \begin{macro}{\rangelog@alias}
+%   Fast setters for the shipped data below: keys and aliases are already
+%   normalized, so no normalization or lookup is done at load time.
+%    \begin{macrocode}
+\cs_new_protected:Npn \rangelog@def #1#2#3#4
+  {
+    \seq_gput_right:Nn \g__rangelog_keys_seq {#1}
+    \prop_gput:Nnn \g__rangelog_name_prop {#1} {#2}
+    \prop_gput:Nnn \g__rangelog_type_prop {#1} {#3}
+    \prop_gput:Nnn \g__rangelog_url_prop  {#1} {#4}
+  }
+\cs_new_protected:Npn \rangelog@alias #1#2
+  { \prop_gput:Nnn \g__rangelog_alias_prop {#1} {#2} }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\__rangelog_resolve:n}
+%   Set |\l__rangelog_key_str| to the canonical key for alias |#1|, or
+%   to the empty string if the alias is unknown.
+%    \begin{macrocode}
+\cs_new_protected:Npn \__rangelog_resolve:n #1
+  {
+    \__rangelog_norm:Nn \l__rangelog_key_str {#1}
+    \prop_if_in:NVF \g__rangelog_name_prop \l__rangelog_key_str
+      {
+        \prop_get:NVNF \g__rangelog_alias_prop \l__rangelog_key_str
+          \l__rangelog_key_str
+          { \str_clear:N \l__rangelog_key_str }
+      }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}{\caliber}
+% \begin{macro}{\calibertype}
+% \begin{macro}{\caliberurl}
+% \begin{macro}{\caliberlink}
+% \begin{macro}{\IfCaliberKnownTF}
+%    \begin{macrocode}
+\cs_new_protected:Npn \__rangelog_link:nn #1#2
+  {
+    \tl_if_empty:nTF {#1}
+      {#2}
+      { \cs_if_exist:NTF \href { \href {#1} {#2} } {#2} }
+  }
+\cs_new_protected:Npn \__rangelog_caliber_name:n #1
+  {
+    \__rangelog_resolve:n {#1}
+    \str_if_empty:NTF \l__rangelog_key_str
+      {
+        \msg_warning:nnn { rangelog } { unknown-caliber } {#1}
+        #1
+      }
+      {
+        \exp_args:NNV \prop_item:Nn
+          \g__rangelog_name_prop \l__rangelog_key_str
+      }
+  }
+\cs_new_protected:Npn \__rangelog_caliber_link:n #1
+  {
+    \__rangelog_resolve:n {#1}
+    \str_if_empty:NTF \l__rangelog_key_str
+      {
+        \msg_warning:nnn { rangelog } { unknown-caliber } {#1}
+        #1
+      }
+      {
+        \prop_get:NVN \g__rangelog_url_prop  \l__rangelog_key_str
+          \l__rangelog_url_tl
+        \prop_get:NVN \g__rangelog_name_prop \l__rangelog_key_str
+          \l__rangelog_name_tl
+        \exp_args:NVV \__rangelog_link:nn
+          \l__rangelog_url_tl \l__rangelog_name_tl
+      }
+  }
+\NewDocumentCommand \caliber { m }
+  {
+    \bool_if:NTF \l__rangelog_links_bool
+      { \__rangelog_caliber_link:n {#1} }
+      { \__rangelog_caliber_name:n {#1} }
+  }
+\NewDocumentCommand \caliberlink { m }
+  { \__rangelog_caliber_link:n {#1} }
+\NewDocumentCommand \calibertype { m }
+  {
+    \__rangelog_resolve:n {#1}
+    \str_if_empty:NF \l__rangelog_key_str
+      {
+        \exp_args:NNV \prop_item:Nn
+          \g__rangelog_type_prop \l__rangelog_key_str
+      }
+  }
+\NewDocumentCommand \caliberurl { m }
+  {
+    \__rangelog_resolve:n {#1}
+    \str_if_empty:NF \l__rangelog_key_str
+      {
+        \exp_args:NNV \prop_item:Nn
+          \g__rangelog_url_prop \l__rangelog_key_str
+      }
+  }
+\NewDocumentCommand \IfCaliberKnownTF { m m m }
+  {
+    \__rangelog_resolve:n {#1}
+    \str_if_empty:NTF \l__rangelog_key_str {#3} {#2}
+  }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+% \end{macro}
+%
+% \begin{macro}{\RangelogCaliberRows}
+%   Used by this documentation: one table row per shipped caliber.
+%    \begin{macrocode}
+\NewDocumentCommand \RangelogCaliberRows { }
+  {
+    \tl_clear:N \l__rangelog_tmp_tl
+    \seq_map_inline:Nn \g__rangelog_keys_seq
+      {
+        \tl_put_right:Nn \l__rangelog_tmp_tl
+          {
+            \texttt {##1} & \prop_item:Nn \g__rangelog_name_prop {##1}
+            & \prop_item:Nn \g__rangelog_type_prop {##1} \\
+          }
+      }
+    \tl_use:N \l__rangelog_tmp_tl
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% The shipped data, entered with normal catcodes so that names contain
+% ordinary (breakable) spaces. Keys are already normalized; the name is
+% the form printed in documents; the type is one of \texttt{handgun},
+% \texttt{rifle}, \texttt{rimfire}, \texttt{shotgun}; the address is the
+% gunsnprices.com price page for the caliber.
+%    \begin{macrocode}
+\ExplSyntaxOff
+\rangelog@def{9mm}{9mm Luger (9x19mm)}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/9-19mm-parabellum}%
+\rangelog@def{45acp}{.45 ACP}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/45-acp}%
+\rangelog@def{40sw}{.40 S\&W}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/40-s-amp-w}%
+\rangelog@def{380acp}{.380 ACP}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/380-acp}%
+\rangelog@def{10mm}{10mm Auto}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/10mm-auto}%
+\rangelog@def{357mag}{.357 Magnum}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/357-mag}%
+\rangelog@def{357sig}{.357 SIG}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/357-sig}%
+\rangelog@def{38spl}{.38 Special}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/38-s-amp-w-special}%
+\rangelog@def{44mag}{.44 Magnum}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/44-magnum}%
+\rangelog@def{44spl}{.44 Special}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/44-s-amp-w-special}%
+\rangelog@def{45colt}{.45 Colt}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/45-colt}%
+\rangelog@def{45gap}{.45 GAP}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/45-gap}%
+\rangelog@def{32acp}{.32 ACP}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/32-acp}%
+\rangelog@def{25acp}{.25 ACP}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/25-acp}%
+\rangelog@def{9x18}{9mm Makarov (9x18mm)}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/9mm-makarov}%
+\rangelog@def{762x25}{7.62x25mm Tokarev}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/7-62x25mm-tokarev}%
+\rangelog@def{57x28}{5.7x28mm}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/5-7x28mm}%
+\rangelog@def{460sw}{.460 S\&W Magnum}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/460-s-amp-w-magnum}%
+\rangelog@def{500sw}{.500 S\&W Magnum}{handgun}%
+  {https://gunsnprices.com/ammo/handgun-ammo/500-s-amp-w-mag}%
+\rangelog@def{22lr}{.22 LR}{rimfire}%
+  {https://gunsnprices.com/ammo/rimfire-ammo/22-lr}%
+\rangelog@def{22wmr}{.22 WMR}{rimfire}%
+  {https://gunsnprices.com/ammo/rimfire-ammo/22-wmr}%
+\rangelog@def{17hmr}{.17 HMR}{rimfire}%
+  {https://gunsnprices.com/ammo/rimfire-ammo/17-hmr}%
+\rangelog@def{556}{5.56x45mm NATO}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/5-56-45mm-nato}%
+\rangelog@def{223}{.223 Remington}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/223-rem}%
+\rangelog@def{762x39}{7.62x39mm}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/7-62x39mm}%
+\rangelog@def{762x51}{7.62x51mm NATO}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/7-62x51mm-nato}%
+\rangelog@def{308}{.308 Winchester}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/308-win}%
+\rangelog@def{300blk}{.300 AAC Blackout}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/300-aac-blackout}%
+\rangelog@def{65cm}{6.5mm Creedmoor}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/6-5mm-creedmoor}%
+\rangelog@def{65grendel}{6.5mm Grendel}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/6-5mm-grendel}%
+\rangelog@def{65prc}{6.5mm PRC}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/6-5mm-prc}%
+\rangelog@def{65x55}{6.5x55mm Swedish}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/6-5x55mm-swedish}%
+\rangelog@def{6arc}{6mm ARC}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/6mm-arc}%
+\rangelog@def{68spc}{6.8mm Remington SPC}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/6-8mm-remington-spc}%
+\rangelog@def{224valk}{.224 Valkyrie}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/224-val}%
+\rangelog@def{3006}{.30-06 Springfield}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/30-06-sprg}%
+\rangelog@def{3030}{.30-30 Winchester}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/30-30-win}%
+\rangelog@def{243}{.243 Winchester}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/243-win}%
+\rangelog@def{270}{.270 Winchester}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/270-win}%
+\rangelog@def{2506}{.25-06 Remington}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/25-06-rem}%
+\rangelog@def{22250}{.22-250 Remington}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/22-250-rem}%
+\rangelog@def{7mm08}{7mm-08 Remington}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/7mm-08-rem}%
+\rangelog@def{7mmremmag}{7mm Remington Magnum}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/7mm-remington-magnum}%
+\rangelog@def{300winmag}{.300 Winchester Magnum}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/300-win-mag}%
+\rangelog@def{300wsm}{.300 WSM}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/300-wsm}%
+\rangelog@def{300prc}{.300 PRC}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/300-prc}%
+\rangelog@def{338lapua}{.338 Lapua Magnum}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/338-lapua-mag}%
+\rangelog@def{350legend}{.350 Legend}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/350-legend}%
+\rangelog@def{450bm}{.450 Bushmaster}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/450-bm}%
+\rangelog@def{4570}{.45-70 Government}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/45-70-government}%
+\rangelog@def{50beowulf}{.50 Beowulf}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/50-beowulf}%
+\rangelog@def{50bmg}{.50 BMG}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/50-bmg}%
+\rangelog@def{762x54r}{7.62x54mmR}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/7-62x54mmr}%
+\rangelog@def{303}{.303 British}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/303-british}%
+\rangelog@def{8mm}{8mm Mauser (7.92x57mm)}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/7-92-57mm-mauser}%
+\rangelog@def{22hornet}{.22 Hornet}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/22-hornet}%
+\rangelog@def{204ruger}{.204 Ruger}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/204-ruger}%
+\rangelog@def{300savage}{.300 Savage}{rifle}%
+  {https://gunsnprices.com/ammo/rifle-ammo/300-savage}%
+\rangelog@def{12ga}{12 Gauge}{shotgun}%
+  {https://gunsnprices.com/ammo/shotgun-ammo/12-gauge}%
+\rangelog@def{20ga}{20 Gauge}{shotgun}%
+  {https://gunsnprices.com/ammo/shotgun-ammo/20-gauge}%
+\rangelog@def{16ga}{16 Gauge}{shotgun}%
+  {https://gunsnprices.com/ammo/shotgun-ammo/16-gauge}%
+\rangelog@def{28ga}{28 Gauge}{shotgun}%
+  {https://gunsnprices.com/ammo/shotgun-ammo/28-gauge}%
+\rangelog@def{410}{.410 Bore}{shotgun}%
+  {https://gunsnprices.com/ammo/shotgun-ammo/410-bore}%
+\rangelog@def{10ga}{10 Gauge}{shotgun}%
+  {https://gunsnprices.com/ammo/shotgun-ammo/10-gauge}%
+\rangelog@alias{10gauge}{10ga}%
+\rangelog@alias{10mmauto}{10mm}%
+\rangelog@alias{127x42}{50beowulf}%
+\rangelog@alias{127x99}{50bmg}%
+\rangelog@alias{12bore}{12ga}%
+\rangelog@alias{12g}{12ga}%
+\rangelog@alias{12gauge}{12ga}%
+\rangelog@alias{16gauge}{16ga}%
+\rangelog@alias{204}{204ruger}%
+\rangelog@alias{20g}{20ga}%
+\rangelog@alias{20gauge}{20ga}%
+\rangelog@alias{22}{22lr}%
+\rangelog@alias{22250rem}{22-250}%
+\rangelog@alias{22250remington}{22-250}%
+\rangelog@alias{223rem}{223}%
+\rangelog@alias{223remington}{223}%
+\rangelog@alias{224val}{224valk}%
+\rangelog@alias{224valkyrie}{224valk}%
+\rangelog@alias{22longrifle}{22lr}%
+\rangelog@alias{22mag}{22wmr}%
+\rangelog@alias{22magnum}{22wmr}%
+\rangelog@alias{243win}{243}%
+\rangelog@alias{243winchester}{243}%
+\rangelog@alias{2506rem}{25-06}%
+\rangelog@alias{2506remington}{25-06}%
+\rangelog@alias{25auto}{25acp}%
+\rangelog@alias{270win}{270}%
+\rangelog@alias{270winchester}{270}%
+\rangelog@alias{28gauge}{28ga}%
+\rangelog@alias{3006sprg}{30-06}%
+\rangelog@alias{3006springfield}{30-06}%
+\rangelog@alias{300aac}{300blk}%
+\rangelog@alias{300aacblackout}{300blk}%
+\rangelog@alias{300blackout}{300blk}%
+\rangelog@alias{300winchestermagnum}{300winmag}%
+\rangelog@alias{300wm}{300winmag}%
+\rangelog@alias{3030win}{30-30}%
+\rangelog@alias{3030winchester}{30-30}%
+\rangelog@alias{303brit}{303}%
+\rangelog@alias{303british}{303}%
+\rangelog@alias{308win}{308}%
+\rangelog@alias{308winchester}{308}%
+\rangelog@alias{32auto}{32acp}%
+\rangelog@alias{338lapuamagnum}{338lapua}%
+\rangelog@alias{338lm}{338lapua}%
+\rangelog@alias{357}{357mag}%
+\rangelog@alias{357magnum}{357mag}%
+\rangelog@alias{38}{38spl}%
+\rangelog@alias{380}{380acp}%
+\rangelog@alias{380auto}{380acp}%
+\rangelog@alias{38spc}{38spl}%
+\rangelog@alias{38special}{38spl}%
+\rangelog@alias{40}{40sw}%
+\rangelog@alias{410bore}{410}%
+\rangelog@alias{410ga}{410}%
+\rangelog@alias{410gauge}{410}%
+\rangelog@alias{44}{44mag}%
+\rangelog@alias{44magnum}{44mag}%
+\rangelog@alias{44remmag}{44mag}%
+\rangelog@alias{44spc}{44spl}%
+\rangelog@alias{44special}{44spl}%
+\rangelog@alias{45}{45acp}%
+\rangelog@alias{450bush}{450bm}%
+\rangelog@alias{450bushmaster}{450bm}%
+\rangelog@alias{4570gov}{45-70}%
+\rangelog@alias{4570government}{45-70}%
+\rangelog@alias{4570govt}{45-70}%
+\rangelog@alias{45auto}{45acp}%
+\rangelog@alias{45lc}{45colt}%
+\rangelog@alias{45longcolt}{45colt}%
+\rangelog@alias{460}{460sw}%
+\rangelog@alias{460swmagnum}{460sw}%
+\rangelog@alias{500}{500sw}%
+\rangelog@alias{500swmagnum}{500sw}%
+\rangelog@alias{54r}{762x54r}%
+\rangelog@alias{556mm}{556}%
+\rangelog@alias{556nato}{556}%
+\rangelog@alias{556x45}{556}%
+\rangelog@alias{556x45mmnato}{556}%
+\rangelog@alias{57}{57x28}%
+\rangelog@alias{57fn}{57x28}%
+\rangelog@alias{57x28mm}{57x28}%
+\rangelog@alias{635mm}{25acp}%
+\rangelog@alias{65creed}{65cm}%
+\rangelog@alias{65creedmoor}{65cm}%
+\rangelog@alias{65mmcreedmoor}{65cm}%
+\rangelog@alias{65mmgrendel}{65grendel}%
+\rangelog@alias{65mmprc}{65prc}%
+\rangelog@alias{65swede}{65x55}%
+\rangelog@alias{65swedish}{65x55}%
+\rangelog@alias{65x55mmswedish}{65x55}%
+\rangelog@alias{68mmremingtonspc}{68spc}%
+\rangelog@alias{68remspc}{68spc}%
+\rangelog@alias{6mmarc}{6arc}%
+\rangelog@alias{762}{762x39}%
+\rangelog@alias{762nato}{762x51}%
+\rangelog@alias{762tokarev}{762x25}%
+\rangelog@alias{762x25mmtokarev}{762x25}%
+\rangelog@alias{762x35}{300blk}%
+\rangelog@alias{762x39mm}{762x39}%
+\rangelog@alias{762x51mmnato}{762x51}%
+\rangelog@alias{762x54}{762x54r}%
+\rangelog@alias{762x54mmr}{762x54r}%
+\rangelog@alias{765browning}{32acp}%
+\rangelog@alias{765x17}{32acp}%
+\rangelog@alias{792x57}{8mm}%
+\rangelog@alias{7mm08rem}{7mm-08}%
+\rangelog@alias{7mm08remington}{7mm-08}%
+\rangelog@alias{7mmmag}{7mmremmag}%
+\rangelog@alias{7mmmagnum}{7mmremmag}%
+\rangelog@alias{7mmremingtonmagnum}{7mmremmag}%
+\rangelog@alias{8mmmauser}{8mm}%
+\rangelog@alias{8mmmauser792x57mm}{8mm}%
+\rangelog@alias{8x57}{8mm}%
+\rangelog@alias{8x57is}{8mm}%
+\rangelog@alias{9mak}{9x18}%
+\rangelog@alias{9mmluger}{9mm}%
+\rangelog@alias{9mmluger9x19mm}{9mm}%
+\rangelog@alias{9mmmakarov}{9x18}%
+\rangelog@alias{9mmmakarov9x18mm}{9x18}%
+\rangelog@alias{9mmpara}{9mm}%
+\rangelog@alias{9mmparabellum}{9mm}%
+\rangelog@alias{9mmshort}{380acp}%
+\rangelog@alias{9x17}{380acp}%
+\rangelog@alias{9x18mm}{9x18}%
+\rangelog@alias{9x19}{9mm}%
+\rangelog@alias{9x19mm}{9mm}%
+\rangelog@alias{tokarev}{762x25}%
+\ExplSyntaxOn
+%    \end{macrocode}
+%
+% \subsection{Session header}
+%
+% \begin{macro}{\rangesession}
+%    \begin{macrocode}
+\NewDocumentCommand \rangesession { O{} m m m }
+  {
+    \stepcounter { rangesession }
+    \par \addvspace { \medskipamount }
+    \noindent
+    \begin{minipage} { \linewidth }
+      { \large \bfseries Range~session~--~#2 \par }
+      \nobreak \smallskip
+      \begin{tabular} { @{} >{\bfseries} l l @{} }
+        Range   & #3 \\
+        Firearm & #4 \\
+        \tl_if_empty:nF {#1} { Notes & #1 \\ }
+      \end{tabular}
+    \end{minipage}
+    \par \addvspace { \smallskipamount }
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \subsection{Shots table}
+%
+% \begin{environment}{shots}
+% \begin{macro}{\shot}
+% \begin{macro}{\roundsfired}
+%   Rows are collected in |\g__rangelog_rows_tl| and the whole table is
+%   typeset at the end of the environment, so the total is known.
+%    \begin{macrocode}
+\NewDocumentEnvironment { shots } { O{} }
+  {
+    \tl_gclear:N \g__rangelog_rows_tl
+    \int_gzero:N \g__rangelog_table_rounds_int
+  }
+  {
+    \par \addvspace { \smallskipamount }
+    \noindent #1
+    \begin{tabular}
+      { @{} l r l >{\raggedright\arraybackslash}
+        p { \tl_use:N \l__rangelog_notes_width_tl } @{} }
+      \toprule
+      Caliber & Rounds & Group & Notes \\
+      \midrule
+      \tl_use:N \g__rangelog_rows_tl
+      \midrule
+      \textbf{Total}
+        & \textbf{ \int_use:N \g__rangelog_table_rounds_int } & & \\
+      \bottomrule
+    \end{tabular}
+    \par \addvspace { \smallskipamount }
+  }
+\NewDocumentCommand \shot { m m m m }
+  {
+    \tl_gput_right:Nn \g__rangelog_rows_tl
+      { \caliber {#1} & #2 & #3 & #4 \\ }
+    \int_gadd:Nn \g__rangelog_table_rounds_int {#2}
+    \int_gadd:Nn \g__rangelog_fired_int {#2}
+  }
+\NewDocumentCommand \roundsfired { }
+  { \int_use:N \g__rangelog_fired_int }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{environment}
+%
+% \subsection{Ammo purchase log}
+%
+% \begin{environment}{ammolog}
+% \begin{macro}{\ammopurchase}
+% \begin{macro}{\roundsbought}
+%    \begin{macrocode}
+\NewDocumentEnvironment { ammolog } { O{} }
+  {
+    \tl_gclear:N \g__rangelog_rows_tl
+    \int_gzero:N \g__rangelog_table_rounds_int
+    \fp_gzero:N  \g__rangelog_table_cost_fp
+  }
+  {
+    \par \addvspace { \smallskipamount }
+    \noindent #1
+    \begin{tabular} { @{} l l l r r r @{} }
+      \toprule
+      Date & Caliber & Store & Rounds & Price
+        & \tl_use:N \l__rangelog_currency_tl
+          \tl_use:N \l__rangelog_perround_tl \\
+      \midrule
+      \tl_use:N \g__rangelog_rows_tl
+      \midrule
+      \textbf{Total} & & &
+        \textbf{ \int_use:N \g__rangelog_table_rounds_int } &
+        \textbf{ \__rangelog_money:n { \g__rangelog_table_cost_fp } } &
+        \textbf
+          {
+            \costperround
+              { \g__rangelog_table_cost_fp }
+              { \g__rangelog_table_rounds_int }
+          } \\
+      \bottomrule
+    \end{tabular}
+    \par \addvspace { \smallskipamount }
+  }
+\NewDocumentCommand \ammopurchase { m m m m m }
+  {
+    \tl_gput_right:Nn \g__rangelog_rows_tl
+      {
+        #1 & \caliber {#2} & #3 & #4 & \rangelogmoney {#5}
+        & \costperround {#5} {#4} \\
+      }
+    \int_gadd:Nn \g__rangelog_table_rounds_int {#4}
+    \int_gadd:Nn \g__rangelog_bought_int {#4}
+    \fp_gadd:Nn  \g__rangelog_table_cost_fp {#5}
+  }
+\NewDocumentCommand \roundsbought { }
+  { \int_use:N \g__rangelog_bought_int }
+%    \end{macrocode}
+% \end{macro}
+% \end{macro}
+% \end{environment}
+%
+% \subsection{Footer}
+%
+% \begin{macro}{\rangelogfooter}
+%    \begin{macrocode}
+\NewDocumentCommand \rangelogfooter { }
+  {
+    \par \addvspace { \medskipamount }
+    \noindent \rule { \linewidth } { 0.4pt } \par \nobreak
+    \noindent
+    {
+      \footnotesize
+      Ammo~prices:~
+      \__rangelog_link:nn
+        { https://gunsnprices.com } { gunsnprices.com }
+      \par
+    }
+  }
+%</package>
+%    \end{macrocode}
+% \end{macro}
+%
+% \Finale
